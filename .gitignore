@@ -1,0 +1,16 @@
+# macOS / editors
+.DS_Store
+.vscode/
+.idea/
+
+# Packed extension builds and the private key Chrome makes when packing.
+# Never commit the .pem: whoever has it can publish updates as this extension.
+*.crx
+*.pem
+*.zip
+dist/
+
+# Local tooling
+node_modules/
+.env
+*.log

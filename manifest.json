@@ -1,0 +1,104 @@
+{
+  "manifest_version": 3,
+  "name": "KAIST Library Plus (비공식)",
+  "short_name": "Library Plus",
+  "version": "0.4.4",
+  "description": "KAIST 도서관을 더 편하게 쓰는 비공식 확장 프로그램. 내 브라우저 안에서만 동작해요.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "KAIST Library Plus 열기",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "host_permissions": [
+    "https://library.kaist.ac.kr/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://library.kaist.ac.kr/search/ctlgSearch/posesn/list.do*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://library.kaist.ac.kr/search/ctlgSearch/posesn/list.do*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://library.kaist.ac.kr/main.do*"
+      ],
+      "js": [
+        "launch.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://libit.kaist.ac.kr/Clicker/*"
+      ],
+      "js": [
+        "clicker-guard.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://libit.kaist.ac.kr/Clicker/*"
+      ],
+      "js": [
+        "clicker.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://wfrd.kaist.ac.kr/*"
+      ],
+      "js": [
+        "blocked.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "ui.css"
+      ],
+      "matches": [
+        "https://library.kaist.ac.kr/*"
+      ]
+    },
+    {
+      "resources": [
+        "ui.css",
+        "app/app.css",
+        "app/js/clicker-page.js",
+        "app/js/dom.js"
+      ],
+      "matches": [
+        "https://libit.kaist.ac.kr/*"
+      ]
+    }
+  ]
+}
