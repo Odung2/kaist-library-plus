@@ -146,3 +146,6 @@ KAIST 도서관을 더 편하게 쓰는 크롬 확장 프로그램이에요. 학
 | `blocked.js` | 연결용 탭이 학교 방화벽 차단 페이지로 가면 앱에 알림 |
 | `ui.css` | 공통 디자인 (앱과 콘텐츠 스크립트가 같이 씀) |
 | `icons/` | 아이콘 |
+| `PRIVACY.md` | 개인정보처리방침 (스토어 등록용) |
+| `store/` | Chrome 웹 스토어 등록 문구(`LISTING.md`), 스크린샷, 프로모션 타일 — 패키지에는 안 들어가요 |
+| `pack.sh` | 스토어 업로드용 ZIP 만들기 → `dist/kaist-library-plus-<버전>.zip` |
