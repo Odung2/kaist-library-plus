@@ -221,8 +221,8 @@ export function makeApi(ctx) {
         capacity: num(r.l_person_count),
         min: num(r.l_person_count_min),
         slots: parseSlots(r.l_room_book_status_html || r.l_seat_object_div || ''),
-        // Room picture Clicker shows; many are an "이미지 준비중" card (see roomSheet).
-        photo: r.l_image_profile && !/onready/i.test(r.l_image_profile) ? new URL(r.l_image_profile, location.origin).href : '',
+        // Our own photo of the room, else the picture Clicker shows (many are an "이미지 준비중" card, see roomSheet).
+        photo: localPhoto(r.l_room_name) || (r.l_image_profile && !/onready/i.test(r.l_image_profile) ? new URL(r.l_image_profile, location.origin).href : ''),
       }));
     },
     // Same checks as doStudyRoomBookTimeClicked(), then the Create form for durations.
@@ -629,6 +629,23 @@ export function floorsLabel(maps) {
   return f.length > 2 ? `${f[0]}~${f[f.length - 1]}층` : `${f.join('·')}층`;
 }
 
+// Photos taken for this project at each room's door (people removed), in app/img/rooms.
+const ROOM_PHOTOS = [
+  { prefix: '학술문화관(도서관)그룹스터디룸', file: 'lib', rooms: ['2A', '2B', '3A', '3B', '3C', '3D', '4A', '4B', '4C', '4D'] },
+  { prefix: '학술문화관(문화관)콜라보레이션룸', file: 'collab', rooms: ['4B', '4C', '4F', '4I'] },
+  { prefix: '교양분관그룹스터디룸', file: 'gyo', rooms: ['1', '2A'] },
+];
+// "학술문화관(도서관) 그룹스터디룸 2A" → that photo's URL, or ''.
+export function localPhoto(roomName) {
+  const text = String(roomName || '').replace(/\s+/g, '');
+  for (const set of ROOM_PHOTOS) {
+    if (!text.startsWith(set.prefix)) continue;
+    const room = text.slice(set.prefix.length).replace(/\[.*$/, '').toUpperCase();
+    if (set.rooms.includes(room)) return new URL(`../img/rooms/${set.file}-${room}.jpg`, import.meta.url).href;
+  }
+  return '';
+}
+
 // Whether a Clicker room picture is a real photo (not its 350×350 "이미지 준비중" card).
 const photoChecks = new Map();
 export function checkPhoto(url) {
@@ -669,14 +686,22 @@ export function imageGallery(root, title, items) {
 function hoverPreview(root, target, src, alt) {
   let tip = null;
   const hide = () => { if (tip) { tip.remove(); tip = null; } };
+  // Beside the name, kept inside the window (the photo's height is known once it loads).
+  const place = () => {
+    if (!tip) return;
+    const r = target.getBoundingClientRect();
+    const th = tip.offsetHeight || 300, tw = tip.offsetWidth || 272;
+    const left = r.right + 12 + tw <= window.innerWidth - 8 ? r.right + 12 : Math.max(8, r.left - tw - 12);
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(Math.max(8, Math.min(r.top - 10, window.innerHeight - th - 8)))}px`;
+  };
   const show = () => {
     hide();
-    tip = h('div', { class: 'room-hover', role: 'tooltip' }, h('img', { src, alt }), h('span', null, alt));
+    const img = h('img', { src, alt });
+    tip = h('div', { class: 'room-hover', role: 'tooltip' }, img, h('span', null, alt));
     root.append(tip);
-    const r = target.getBoundingClientRect();
-    const top = Math.max(8, Math.min(r.top - 10, window.innerHeight - 230));
-    tip.style.left = `${Math.round(r.right + 12)}px`;
-    tip.style.top = `${Math.round(top)}px`;
+    img.addEventListener('load', place);
+    place();
   };
   target.addEventListener('mouseenter', show);
   target.addEventListener('mouseleave', hide);
@@ -684,7 +709,7 @@ function hoverPreview(root, target, src, alt) {
   target.addEventListener('focusout', hide);
 }
 
-// 위치·사진: the room's photo (when Clicker has a real one) and its floor map.
+// 위치·사진: the room's photo (ours, or a real one from Clicker) and its floor map.
 function roomSheet(root, room, short) {
   const place = roomPlace(room, short);
   const photo = room.photo ? h('img', { class: 'room-photo', src: room.photo, alt: `${short || room.name} 사진`, hidden: '' }) : null;
