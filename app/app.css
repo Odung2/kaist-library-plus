@@ -326,7 +326,12 @@ button.pg-arrow { border: 1px solid var(--line-strong); background: var(--surfac
   text-align: left; vertical-align: middle;
 }
 thead .tt-room { font-size: 12px; }
-.tt-room-name { display: block; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.tt-room-name { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.tt-room-name .ic { color: var(--faint); }
+.tt-room-name:hover, .tt-room-name:focus-visible { color: var(--brand); }
+.tt-room-name:hover .ic { color: var(--brand); }
+.dlg-room .room-photo, .dlg-room .room-map { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); }
+.dlg-room .room-photo[hidden] { display: none; }
 .tt-room-meta { display: block; font-size: 11.5px; color: var(--faint); font-weight: 500; white-space: nowrap; }
 .cell { display: block; width: 26px; height: 34px; border-radius: 5px; }
 .cell.free { background: var(--brand-weak); border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); cursor: pointer; padding: 0; }
@@ -376,6 +381,8 @@ a.seg-btn { text-decoration: none; }
 
 /* booking sheet */
 .dlg.dlg-wide { width: min(520px, calc(100vw - 32px)); }
+.dlg.dlg-room { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+.dlg-room .room-photo { max-height: 340px; object-fit: cover; }
 .dlg-input { width: 100%; height: 42px; margin-top: 6px; font-size: 15px; }
 .att-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; margin-top: 8px; }
 .att-add .input { height: 38px; width: 100%; }

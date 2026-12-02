@@ -221,6 +221,8 @@ export function makeApi(ctx) {
         capacity: num(r.l_person_count),
         min: num(r.l_person_count_min),
         slots: parseSlots(r.l_room_book_status_html || r.l_seat_object_div || ''),
+        // Room picture Clicker shows; many are an "이미지 준비중" card (see roomSheet).
+        photo: r.l_image_profile && !/onready/i.test(r.l_image_profile) ? new URL(r.l_image_profile, location.origin).href : '',
       }));
     },
     // Same checks as doStudyRoomBookTimeClicked(), then the Create form for durations.
@@ -593,6 +595,50 @@ function mineSheet(env, room, iso, slot, shortName) {
   });
 }
 
+// Where a room is: the library's public 층별 안내도 for its building and floor.
+const LIB = 'https://library.kaist.ac.kr';
+const FLOOR_MAPS = [
+  { key: '학술문화관(도서관)', floors: { 1: 'library_map01.jpg', 2: 'library_map02.jpg', 3: 'library_map03.jpg', 4: 'library_map04.jpg' }, fallback: 2, guide: '/libGuidance/libUse/fcltyGuidance.do' },
+  { key: '학술문화관(문화관)', floors: { 1: 'cultural_01.jpg', 2: 'cultural_02.jpg', 3: 'cultural_03.jpg', 4: 'cultural_04.jpg', 5: 'cultural_05.jpg' }, fallback: 4, guide: '/libGuidance/libUse/fcltyGuidance/fcltyGuidance2.do' },
+  // 1층: 그룹스터디룸 1~8, A~D · 2층: 2A~2D
+  { key: '교양분관', floors: { 1: 'library_map05.jpg', 2: 'library_map06.jpg' }, fallback: 1, guide: '/libGuidance/libUse/fcltyGuidance/fcltyGuidance3.do' },
+];
+export function roomPlace(room, short) {
+  const b = FLOOR_MAPS.find((m) => room.name.includes(m.key));
+  if (!b) return null;
+  // "2A", "4G[개방형]" → that floor; names without a floor digit use the building's usual floor.
+  const m = /^(\d)[A-Za-z]/.exec(short || '') || /\s(\d)[A-Za-z]/.exec(room.name);
+  const floor = m && b.floors[m[1]] ? Number(m[1]) : b.fallback;
+  return { building: b.key, floor, map: `${LIB}/common/images/kor/${b.floors[floor]}`, guide: LIB + b.guide };
+}
+
+// 위치·사진: the room's photo (when Clicker has a real one) and its floor map.
+function roomSheet(root, room, short) {
+  const place = roomPlace(room, short);
+  const photo = room.photo ? h('img', { class: 'room-photo', src: room.photo, alt: `${short || room.name} 사진`, hidden: '' }) : null;
+  if (photo) {
+    // Most rooms only have Clicker's 350×350 "이미지 준비중" card — skip that.
+    photo.addEventListener('load', () => { photo.hidden = photo.naturalWidth === 350 && photo.naturalHeight === 350; });
+    photo.addEventListener('error', () => photo.remove());
+  }
+  const map = place ? h('img', { class: 'room-map', src: place.map, alt: `${place.building} ${place.floor}층 안내도` }) : null;
+  if (map) map.addEventListener('error', () => map.replaceWith(h('p', { class: 'faint small' }, '안내도를 불러오지 못했어요. 아래 링크에서 볼 수 있어요.')));
+  const facts = [room.capacity ? `정원 ${room.capacity}명` : null, room.min ? `최소 ${room.min}명` : null].filter(Boolean).join(' · ');
+  const dlg = h('dialog', { class: 'dlg dlg-wide dlg-room' },
+    h('form', { method: 'dialog', class: 'dlg-in' },
+      h('p', { class: 'dlg-title' }, short || room.name),
+      h('p', { class: 'dlg-book' }, icon('pin', 15), [room.name, facts].filter(Boolean).join(' · ')),
+      photo,
+      place ? h('p', { class: 'dlg-sub' }, `${place.building} ${place.floor}층 안내도`) : null,
+      map,
+      place ? h('p', { class: 'faint small' }, '그림에서 방 이름(그룹스터디룸, 콜라보레이션룸 등)이 적힌 곳을 찾아보세요. ',
+        h('a', { class: 'linklike', href: place.guide, target: '_blank', rel: 'noopener' }, '도서관 층별 안내 열기')) : null,
+      h('div', { class: 'dlg-actions' }, h('button', { class: 'btn btn-primary', value: 'ok', autofocus: true }, '닫기'))));
+  dlg.addEventListener('close', () => dlg.remove());
+  root.append(dlg);
+  dlg.showModal();
+}
+
 /* ------------------------------------------------------------------ */
 /* Timetable (shared by the Clicker overlay and the app)               */
 /* ------------------------------------------------------------------ */
@@ -630,7 +676,7 @@ export function mountTimetable(container, env) {
         const byTime = new Map(r.slots.map((s) => [s.time, s]));
         return h('tr', null,
           h('th', { class: 'tt-room', scope: 'row' },
-            h('span', { class: 'tt-room-name' }, short),
+            h('button', { class: 'tt-room-name', type: 'button', title: `${short} 위치·사진 보기`, onclick: () => roomSheet(sheetEnv.root, r, short) }, short, icon('pin', 12)),
             h('span', { class: 'tt-room-meta' }, [r.capacity ? `정원 ${r.capacity}` : null, r.min ? `최소 ${r.min}` : null].filter(Boolean).join(' · '))),
           times.map((t) => {
             const s = byTime.get(t);

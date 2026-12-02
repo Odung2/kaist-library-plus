@@ -1549,8 +1549,17 @@ async function viewSpaces(params) {
 /* Shell & boot                                                        */
 /* ------------------------------------------------------------------ */
 
-// Where 의견·문의 보내기 in the footer points (a form, issue page, …). Empty = hidden.
-const FEEDBACK_URL = '';
+// 의견·문의 보내기 in the footer: a Google Form. The app version and the screen
+// the user was on are filled in (nothing personal goes into the link).
+const FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdt6TfCd1k2mQYhQpkRKzVAz-XzjCy2r6grkBIQTQ-oemQLRA/viewform';
+const FEEDBACK_ENTRY = { version: 'entry.544704706', screen: 'entry.433244723' };
+const FEEDBACK_SCREEN = { search: '검색', item: '책 상세', my: '내 서재 (대출·연장·예약)', browse: '둘러보기', spaces: '협업공간 예약' };
+function feedbackHref() {
+  const q = new URLSearchParams({ usp: 'pp_url', [FEEDBACK_ENTRY.version]: chrome.runtime.getManifest().version });
+  const screen = FEEDBACK_SCREEN[parseHash().path];
+  if (screen) q.set(FEEDBACK_ENTRY.screen, screen);
+  return `${FEEDBACK_URL}?${q}`;
+}
 
 const routes = { '': viewHome, search: viewSearch, item: viewItem, my: viewMy, browse: viewBrowse, spaces: viewSpaces };
 
@@ -1575,7 +1584,10 @@ function boot() {
       h('p', null, 'KAIST Library Plus는 학생이 만든 비공식 도구예요. 이 브라우저 안에서만 동작하고, 내용은 ',
         h('a', { class: 'linklike', href: api.LIB, target: '_blank', rel: 'noopener' }, 'KAIST 도서관'), '에서 그대로 가져와요.'),
       h('p', { class: 'faint small' }, `버전 ${chrome.runtime.getManifest().version}`,
-        FEEDBACK_URL ? [' · ', h('a', { class: 'linklike', href: FEEDBACK_URL, target: '_blank', rel: 'noopener' }, '의견·문의 보내기')] : null)));
+        FEEDBACK_URL ? [' · ', h('a', {
+          class: 'linklike', href: FEEDBACK_URL, target: '_blank', rel: 'noopener',
+          onclick: (e) => { e.currentTarget.href = feedbackHref(); },
+        }, '의견·문의 보내기')] : null)));
   document.body.append(app);
 
   const paintLogin = (v) => {
