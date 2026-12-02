@@ -303,6 +303,42 @@ button.pg:disabled { opacity: .35; cursor: default; }
 
 /* timetable */
 .tt-head { display: flex; flex-direction: column; gap: 10px; }
+.tt-head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+
+/* space / timetable images (floor maps, room photos) */
+.space-media, .tt-media {
+  position: relative; display: block; padding: 0; overflow: hidden; cursor: zoom-in;
+  border: 1px solid var(--line); background: var(--surface-2);
+}
+.space-media { margin: -18px -18px 0; border-width: 0 0 1px; border-radius: var(--radius-l) var(--radius-l) 0 0; aspect-ratio: 16 / 8; }
+.tt-media { flex: none; width: 240px; aspect-ratio: 16 / 9; border-radius: 12px; box-shadow: var(--shadow); }
+.space-media img, .tt-media img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .2s ease; }
+.space-media:hover img, .tt-media:hover img, .space-media:focus-visible img, .tt-media:focus-visible img { transform: scale(1.04); }
+.media-cap {
+  position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: rgba(15, 20, 30, .72); color: #fff;
+}
+@media (max-width: 640px) {
+  .tt-head-row { flex-direction: column; align-items: stretch; }
+  .tt-media { width: 100%; }
+}
+
+/* room name in the timetable: 위치 / 사진 보기 + photo preview */
+.tt-room-line { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tt-room-photo {
+  display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); border-radius: 999px;
+  background: var(--brand-weak); color: var(--brand); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.tt-room-photo[hidden] { display: none; }
+.tt-room-photo:hover { background: var(--brand); color: var(--brand-ink); }
+.room-hover {
+  position: fixed; z-index: 50; width: 260px; padding: 6px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.18); pointer-events: none;
+}
+.room-hover img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.room-hover span { display: block; padding: 6px 4px 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .tt-head .back { margin: 0; }
 .tt-date { display: flex; align-items: center; gap: 6px; }
 .input.date { height: 36px; width: 150px; }

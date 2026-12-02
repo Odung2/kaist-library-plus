@@ -612,6 +612,78 @@ export function roomPlace(room, short) {
   return { building: b.key, floor, map: `${LIB}/common/images/kor/${b.floors[floor]}`, guide: LIB + b.guide };
 }
 
+// Floors each space's rooms are on (from the library's 층별 안내도).
+const SPACE_FLOORS = { '학술문화관(도서관)': [2, 3, 4], '학술문화관(문화관)': [4], '교양분관': [1, 2] };
+// All floor maps for one space — for the space cards and the timetable header.
+export function spaceMaps(building, name) {
+  const text = `${building || ''} ${name || ''}`;
+  const b = FLOOR_MAPS.find((m) => text.includes(m.key));
+  if (!b) return [];
+  return (SPACE_FLOORS[b.key] || [b.fallback]).filter((f) => b.floors[f])
+    .map((f) => ({ src: `${LIB}/common/images/kor/${b.floors[f]}`, caption: `${b.key} ${f}층 안내도`, floor: f, guide: LIB + b.guide }));
+}
+// "2~4층", "1·2층", "4층"
+export function floorsLabel(maps) {
+  const f = maps.map((m) => m.floor).filter(Boolean);
+  if (!f.length) return '';
+  return f.length > 2 ? `${f[0]}~${f[f.length - 1]}층` : `${f.join('·')}층`;
+}
+
+// Whether a Clicker room picture is a real photo (not its 350×350 "이미지 준비중" card).
+const photoChecks = new Map();
+export function checkPhoto(url) {
+  if (!url) return Promise.resolve(false);
+  if (!photoChecks.has(url)) {
+    photoChecks.set(url, new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(!(img.naturalWidth === 350 && img.naturalHeight === 350));
+      img.onerror = () => resolve(false);
+      img.src = url;
+    }));
+  }
+  return photoChecks.get(url);
+}
+
+function bigImage(src, alt) {
+  const img = h('img', { class: 'room-map', src, alt });
+  img.addEventListener('error', () => img.replaceWith(h('p', { class: 'faint small' }, '이미지를 불러오지 못했어요.')));
+  return img;
+}
+
+// Large view of a few images (photos and floor maps), one under another.
+export function imageGallery(root, title, items) {
+  const guide = (items.find((it) => it.guide) || {}).guide;
+  const dlg = h('dialog', { class: 'dlg dlg-wide dlg-room' },
+    h('form', { method: 'dialog', class: 'dlg-in' },
+      h('p', { class: 'dlg-title' }, title),
+      items.map((it) => [it.caption ? h('p', { class: 'dlg-sub' }, it.caption) : null, bigImage(it.src, it.caption || title)]),
+      guide ? h('p', { class: 'faint small' }, '그림에서 방 이름(그룹스터디룸, 콜라보레이션룸 등)이 적힌 곳을 찾아보세요. ',
+        h('a', { class: 'linklike', href: guide, target: '_blank', rel: 'noopener' }, '도서관 층별 안내 열기')) : null,
+      h('div', { class: 'dlg-actions' }, h('button', { class: 'btn btn-primary', value: 'ok', autofocus: true }, '닫기'))));
+  dlg.addEventListener('close', () => dlg.remove());
+  root.append(dlg);
+  dlg.showModal();
+}
+
+// A floating preview of a room photo while the pointer is on the room name.
+function hoverPreview(root, target, src, alt) {
+  let tip = null;
+  const hide = () => { if (tip) { tip.remove(); tip = null; } };
+  const show = () => {
+    hide();
+    tip = h('div', { class: 'room-hover', role: 'tooltip' }, h('img', { src, alt }), h('span', null, alt));
+    root.append(tip);
+    const r = target.getBoundingClientRect();
+    const top = Math.max(8, Math.min(r.top - 10, window.innerHeight - 230));
+    tip.style.left = `${Math.round(r.right + 12)}px`;
+    tip.style.top = `${Math.round(top)}px`;
+  };
+  target.addEventListener('mouseenter', show);
+  target.addEventListener('mouseleave', hide);
+  target.addEventListener('focusin', show);
+  target.addEventListener('focusout', hide);
+}
+
 // 위치·사진: the room's photo (when Clicker has a real one) and its floor map.
 function roomSheet(root, room, short) {
   const place = roomPlace(room, short);
@@ -649,6 +721,24 @@ export function mountTimetable(container, env) {
   let iso = env.startIso || env.firstIso;
   const sheetEnv = { api: env.api, root: env.dialogRoot || container, onSession: () => env.onSessionLost() };
 
+  // Room name → 위치 (floor map). Rooms with a real Clicker photo also get a
+  // "사진 보기" button and a photo preview while the pointer is on the name.
+  function roomHead(r, short) {
+    const open = () => roomSheet(sheetEnv.root, r, short);
+    const name = h('button', { class: 'tt-room-name', type: 'button', title: `${short} 위치 보기`, onclick: open }, short, icon('pin', 12));
+    const photoBtn = h('button', { class: 'tt-room-photo', type: 'button', hidden: '', onclick: open }, icon('image', 12), '사진 보기');
+    const wrap = h('span', { class: 'tt-room-line' }, name, photoBtn);
+    if (r.photo) {
+      checkPhoto(r.photo).then((real) => {
+        if (!real) return;
+        photoBtn.hidden = false;
+        name.title = `${short} 사진·위치 보기`;
+        hoverPreview(sheetEnv.root, wrap, r.photo, `${short} 사진`);
+      });
+    }
+    return wrap;
+  }
+
   async function render(nextIso) {
     if (nextIso) iso = nextIso;
     container.replaceChildren(h('p', { class: 'loading' }, h('span', { class: 'spinner' }), '시간표를 불러오는 중…'));
@@ -663,6 +753,7 @@ export function mountTimetable(container, env) {
     }
     const times = Array.from(new Set(rooms.flatMap((r) => r.slots.map((s) => s.time)))).sort();
     const prefix = commonPrefix(rooms.map((r) => r.name));
+    if (env.onRooms) env.onRooms(rooms, prefix);
     const freeCount = rooms.reduce((n, r) => n + r.slots.filter((s) => s.state === 'free').length, 0);
     const dateInput = h('input', { class: 'input date', type: 'date', value: iso, min: env.firstIso, 'aria-label': '날짜' });
     dateInput.addEventListener('change', () => { if (dateInput.value) render(dateInput.value); });
@@ -676,7 +767,7 @@ export function mountTimetable(container, env) {
         const byTime = new Map(r.slots.map((s) => [s.time, s]));
         return h('tr', null,
           h('th', { class: 'tt-room', scope: 'row' },
-            h('button', { class: 'tt-room-name', type: 'button', title: `${short} 위치·사진 보기`, onclick: () => roomSheet(sheetEnv.root, r, short) }, short, icon('pin', 12)),
+            roomHead(r, short),
             h('span', { class: 'tt-room-meta' }, [r.capacity ? `정원 ${r.capacity}` : null, r.min ? `최소 ${r.min}` : null].filter(Boolean).join(' · '))),
           times.map((t) => {
             const s = byTime.get(t);

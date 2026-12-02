@@ -3,7 +3,7 @@
 import { h, icon, clean, fmt, htmlToParagraphs } from './dom.js';
 import * as api from './api.js';
 import { favorites, recents, coverCache, prefs, PAGE_SIZES } from './store.js';
-import { mountTimetable, isoFromYmd } from './clicker-page.js';
+import { mountTimetable, isoFromYmd, spaceMaps, floorsLabel, checkPhoto, imageGallery } from './clicker-page.js';
 
 /* ------------------------------------------------------------------ */
 /* Routing                                                             */
@@ -1286,12 +1286,39 @@ async function viewTimetable(params, { mineOnly = false } = {}) {
   const roomNo = mineOnly ? (list[0] && list[0].roomNo) || '1' : params.get('room');
   const space = list.find((s) => s.roomNo === roomNo) || { name: '협업공간', building: '', maxMin: '', hours: '' };
   document.title = mineOnly ? '내 예약 · Library Plus' : `${space.name} 시간표 · Library Plus`;
+  // Representative image beside the title: the floor map, or a room photo
+  // once the timetable shows one exists. Click → large view.
+  const maps = mineOnly ? [] : spaceMaps(space.building, space.name);
+  let gallery = maps.slice();
+  const thumbImg = maps.length ? h('img', { src: maps[0].src, alt: maps[0].caption }) : null;
+  const thumbCap = maps.length ? h('span', { class: 'media-cap' }, icon('pin', 12), `${floorsLabel(maps)} 안내도`) : null;
+  const thumb = maps.length ? h('button', {
+    class: 'tt-media', type: 'button', title: '크게 보기', 'aria-label': `${space.name} 안내도·사진 크게 보기`,
+    onclick: () => imageGallery(document.querySelector('.klp.app'), `${space.building} ${space.name}`, gallery),
+  }, thumbImg, thumbCap) : null;
+  let photoPicked = false;
+  const onRooms = async (rooms, prefix) => {
+    if (photoPicked || !thumb) return;
+    photoPicked = true;
+    for (const r of rooms) {
+      if (r.photo && await checkPhoto(r.photo)) {
+        const short = prefix ? r.name.slice(prefix.length) : r.name;
+        thumbImg.src = r.photo;
+        thumbImg.alt = `${short} 사진`;
+        thumbCap.replaceChildren(icon('image', 12), `${short} 사진 · 안내도`);
+        gallery = [{ src: r.photo, caption: `${short} 사진` }, ...maps];
+        return;
+      }
+    }
+  };
   const head = mineOnly ? spacesTop('mine') : h('div', { class: 'tt-head' },
     h('a', { class: 'back linklike small', href: '#/spaces' }, icon('left', 14), '협업공간'),
-    h('div', null,
-      h('p', { class: 'space-building' }, space.building),
-      h('h1', { class: 'heading' }, space.name),
-      h('p', { class: 'sub' }, [space.maxMin ? `1회 최대 ${space.maxMin}분` : null, space.hours || null].filter(Boolean).join(' · '))));
+    h('div', { class: 'tt-head-row' },
+      h('div', null,
+        h('p', { class: 'space-building' }, space.building),
+        h('h1', { class: 'heading' }, space.name),
+        h('p', { class: 'sub' }, [space.maxMin ? `1회 최대 ${space.maxMin}분` : null, space.hours || null].filter(Boolean).join(' · '))),
+      thumb));
   if (!login.loggedIn) return h('div', { class: mineOnly ? 'narrow' : 'wide' }, head, loginCard());
 
   const body = h('div', { class: 'tt-body' }); // terms → timetable
@@ -1379,6 +1406,7 @@ async function viewTimetable(params, { mineOnly = false } = {}) {
       api: bridgeApi,
       firstIso: isoFromYmd(ymd) || todayIso(),
       dialogRoot: document.querySelector('.klp.app'),
+      onRooms,
       onSessionLost: () => fail('예약 시스템 연결이 끊겼어요. 다시 연결하면 이어서 예약할 수 있어요.'),
     });
   }
@@ -1520,6 +1548,16 @@ async function viewTimetable(params, { mineOnly = false } = {}) {
       fallback()));
 }
 
+// Floor map on top of a space card; click → all floors of that space, large.
+function spaceMedia(s) {
+  const maps = spaceMaps(s.building, s.name);
+  if (!maps.length) return null;
+  return h('button', {
+    class: 'space-media', type: 'button', title: '크게 보기', 'aria-label': `${s.building} ${s.name} 안내도 크게 보기`,
+    onclick: () => imageGallery(document.querySelector('.klp.app'), `${s.building} ${s.name}`, maps),
+  }, h('img', { src: maps[0].src, alt: '', loading: 'lazy' }), h('span', { class: 'media-cap' }, icon('pin', 12), `${floorsLabel(maps)} 안내도`));
+}
+
 async function viewSpaces(params) {
   if (params && params.get('room')) return viewTimetable(params);
   if (params && params.get('tab') === 'mine') return viewTimetable(params, { mineOnly: true });
@@ -1531,6 +1569,7 @@ async function viewSpaces(params) {
 
   return h('div', { class: 'narrow' }, ...head,
     h('div', { class: 'space-grid' }, list.map((s) => h('article', { class: 'space' },
+      spaceMedia(s),
       h('div', { class: 'space-head' },
         h('p', { class: 'space-building' }, s.building),
         h('h2', { class: 'space-name' }, s.name)),
