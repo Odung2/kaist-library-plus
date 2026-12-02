@@ -1,6 +1,6 @@
 // KAIST Library Plus — standalone app page (runs only inside this extension).
 
-import { h, icon, clean, fmt, htmlToParagraphs } from './dom.js';
+import { h, icon, clean, fmt, htmlToParagraphs, logoMark } from './dom.js';
 import * as api from './api.js';
 import { favorites, recents, coverCache, prefs, PAGE_SIZES } from './store.js';
 import { mountTimetable, isoFromYmd, spaceMaps, floorsLabel, checkPhoto, imageGallery } from './clicker-page.js';
@@ -1614,7 +1614,7 @@ function boot() {
     h('header', { class: 'top' },
       h('div', { class: 'top-in' },
         h('a', { class: 'brand', href: '#/' },
-          h('span', { class: 'brand-mark' }, 'K'),
+          logoMark(),
           h('span', { class: 'brand-text' }, 'KAIST Library', h('span', { class: 'brand-plus' }, 'Plus'))),
         top.form,
         h('nav', { class: 'nav' }, navHome, navBrowse, navMy, navSpaces, loginSlot))),

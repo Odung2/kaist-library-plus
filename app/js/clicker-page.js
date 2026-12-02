@@ -6,7 +6,7 @@
 //   getStudyRoomMatrix → ValidPermissionStudyRoom / ValidPermissionUser →
 //   Create form (allowed durations) → IsClickerUserFoundWithName → BookingPublicObjects
 
-import { h, icon, clean, num, fmt } from './dom.js';
+import { h, icon, clean, num, fmt, logoMark } from './dom.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -864,7 +864,7 @@ async function mountOverlay(ctx, roomNo) {
   root.append(h('section', { class: 'tt-embed' },
     h('div', { class: 'tt-embed-head' },
       h('div', null,
-        h('p', { class: 'tt-embed-title' }, h('span', { class: 'brand-mark small' }, 'K'), 'Library Plus 시간표'),
+        h('p', { class: 'tt-embed-title' }, logoMark('small'), 'Library Plus 시간표'),
         h('p', { class: 'faint small' }, '빈 칸을 누르면 그 시간부터 예약해요. 예약은 이 예약 시스템에 그대로 들어가요.')),
       nativeToggle),
     body));

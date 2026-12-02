@@ -75,6 +75,23 @@
     user: [['circle', { cx: 12, cy: 8, r: 4 }], ['path', { d: 'M4 21a8 8 0 0 1 16 0' }]],
   };
 
+  // The extension icon (an open book on blue), drawn as SVG so it stays sharp.
+  const LOGO_RECTS = [[0, 0, 100, 100, 22, '#0d4ea6'], [20, 27, 27.5, 48, 4, '#ffffff'], [52.5, 27, 27.5, 48, 4, '#ffffff']];
+  function logoSvg() {
+    const svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const [x, y, w, hh, rx, fill] of LOGO_RECTS) {
+      const r = document.createElementNS(SVGNS, 'rect');
+      for (const [k, v] of Object.entries({ x, y, width: w, height: hh, rx, fill })) r.setAttribute(k, v);
+      svg.append(r);
+    }
+    return svg;
+  }
+  function logoMark(extraClass) {
+    return h('span', { class: 'brand-mark' + (extraClass ? ' ' + extraClass : '') }, logoSvg());
+  }
+
   function icon(name, size = 16) {
     const svg = document.createElementNS(SVGNS, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
@@ -894,7 +911,7 @@
       el: h('header', { class: 'top' },
         h('div', { class: 'top-in' },
           h('a', { class: 'brand', href: '/main.do', title: '도서관 메인' },
-            h('span', { class: 'brand-mark' }, 'K'),
+            logoMark(),
             h('span', { class: 'brand-text' }, 'KAIST Library', h('span', { class: 'brand-plus' }, 'Plus'))),
           form,
           h('nav', { class: 'nav' },
@@ -959,7 +976,7 @@
   function renderFloating(onEnable) {
     return h('div', { class: 'klp floating-wrap' },
       h('button', { class: 'floating', type: 'button', onclick: onEnable, title: 'KAIST Library Plus 화면으로 보기' },
-        h('span', { class: 'brand-mark small' }, 'K'), '새 화면으로 보기'));
+        logoMark('small'), '새 화면으로 보기'));
   }
 
   /* ------------------------------------------------------------------ */

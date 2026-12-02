@@ -57,6 +57,23 @@ const ICONS = {
   trophy: [['path', { d: 'M8 21h8' }], ['path', { d: 'M12 17v4' }], ['path', { d: 'M7 4h10v5a5 5 0 0 1-10 0z' }], ['path', { d: 'M17 5h3v2a3 3 0 0 1-3 3' }], ['path', { d: 'M7 5H4v2a3 3 0 0 0 3 3' }]],
 };
 
+// The extension icon (an open book on blue), drawn as SVG so it stays sharp.
+const LOGO_RECTS = [[0, 0, 100, 100, 22, '#0d4ea6'], [20, 27, 27.5, 48, 4, '#ffffff'], [52.5, 27, 27.5, 48, 4, '#ffffff']];
+function logoSvg() {
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [x, y, w, hh, rx, fill] of LOGO_RECTS) {
+    const r = document.createElementNS(SVGNS, 'rect');
+    for (const [k, v] of Object.entries({ x, y, width: w, height: hh, rx, fill })) r.setAttribute(k, v);
+    svg.append(r);
+  }
+  return svg;
+}
+export function logoMark(extraClass = '') {
+  return h('span', { class: 'brand-mark' + (extraClass ? ' ' + extraClass : '') }, logoSvg());
+}
+
 export function icon(name, size = 16, extraClass = '') {
   const svg = document.createElementNS(SVGNS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
