@@ -1,5 +1,6 @@
 // KAIST Library Plus — timetable + booking UI drawn on top of Clicker's own
-// "자원 및 일시선택" page (libit.kaist.ac.kr). Loaded by clicker.js.
+// "자원 및 일시선택" page (libit.kaist.ac.kr). Loaded by clicker.js (extension)
+// or bundled into the userscript, which passes its own `host` to mount().
 //
 // All requests are same-origin requests from this Clicker page, with the same
 // endpoints and fields Clicker's own scripts use:
@@ -630,6 +631,9 @@ export function floorsLabel(maps) {
 }
 
 // Photos taken for this project at each room's door (people removed), in app/img/rooms.
+// ASSET_BASE is where this file lives; the userscript build has no image files
+// of its own, so it gets '' (no local photos) or a base URL (see build.mjs).
+const ASSET_BASE = import.meta.url;
 const ROOM_PHOTOS = [
   { prefix: '학술문화관(도서관)그룹스터디룸', file: 'lib', rooms: ['2A', '2B', '3A', '3B', '3C', '3D', '4A', '4B', '4C', '4D'] },
   { prefix: '학술문화관(문화관)콜라보레이션룸', file: 'collab', rooms: ['4B', '4C', '4F', '4I'] },
@@ -641,7 +645,7 @@ export function localPhoto(roomName) {
   for (const set of ROOM_PHOTOS) {
     if (!text.startsWith(set.prefix)) continue;
     const room = text.slice(set.prefix.length).replace(/\[.*$/, '').toUpperCase();
-    if (set.rooms.includes(room)) return new URL(`../img/rooms/${set.file}-${room}.jpg`, import.meta.url).href;
+    if (set.rooms.includes(room)) return ASSET_BASE ? new URL(`../img/rooms/${set.file}-${room}.jpg`, ASSET_BASE).href : '';
   }
   return '';
 }
@@ -838,11 +842,6 @@ export const isoFromYmd = (ymd) => (/^\d{8}$/.test(ymd || '') ? isoOf(ymd) : nul
 /* Clicker page: overlay mode (user opened Clicker in a normal tab)    */
 /* ------------------------------------------------------------------ */
 
-async function loadCss() {
-  const files = ['ui.css', 'app/app.css'];
-  const texts = await Promise.all(files.map((f) => fetch(chrome.runtime.getURL(f)).then((r) => r.text()).catch(() => '')));
-  return texts.join('\n');
-}
 
 function nativeParts() {
   const parts = [];
@@ -871,7 +870,7 @@ async function mountOverlay(ctx, roomNo) {
   const natives = nativeParts();
   (natives[natives.length - 1] || anchor).before(host);
   const shadow = host.attachShadow({ mode: 'open' });
-  shadow.append(h('style', null, await loadCss()));
+  shadow.append(h('style', null, await channel.css()));
   const root = h('div', { class: 'klp clicker-embed' });
   shadow.append(root);
 
@@ -928,7 +927,29 @@ function bridgeFlag() {
   }
 }
 
-const tell = (msg) => { try { chrome.runtime.sendMessage({ type: 'klp:bridge', ...msg }).catch(() => {}); } catch (e) { /* app closed */ } };
+// How this page reaches the app. The default goes through the extension;
+// the userscript build replaces it (see mount()).
+let channel = {
+  bridge: bridgeFlag,
+  tell(msg) {
+    try { chrome.runtime.sendMessage({ type: 'klp:bridge', ...msg }).catch(() => {}); } catch (e) { /* app closed */ }
+  },
+  // handle(msg) → Promise of the reply, or null when the message isn't ours.
+  listen(handle) {
+    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+      const reply = handle(msg);
+      if (!reply) return false;
+      reply.then(sendResponse);
+      return true; // async response
+    });
+  },
+  async css() {
+    const files = ['ui.css', 'app/app.css'];
+    const texts = await Promise.all(files.map((f) => fetch(chrome.runtime.getURL(f)).then((r) => r.text()).catch(() => '')));
+    return texts.join('\n');
+  },
+};
+const tell = (msg) => channel.tell(msg);
 
 function termsLines() {
   const text = ($('#mainWrap') || document.body).innerText || '';
@@ -959,23 +980,20 @@ function agreeAndContinue() {
 
 function runBridge(ctx) {
   const onTerms = !!$('#confirmOK');
-  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    if (!msg || typeof msg.type !== 'string') return false;
+  channel.listen((msg) => {
+    if (!msg || typeof msg.type !== 'string') return null;
     if (msg.type === 'klp:agree' && onTerms) {
       agreeAndContinue();
-      sendResponse({ ok: true });
-      return false;
+      return Promise.resolve({ ok: true });
     }
     if (msg.type === 'klp:api' && (ctx || NO_CTX.has(msg.method))) {
       const api = makeApi(ctx || {});
-      const fn = api[msg.method];
-      if (typeof fn !== 'function') { sendResponse({ ok: false, error: '알 수 없는 요청이에요.', kind: 'bad' }); return false; }
-      fn.apply(api, msg.args || [])
-        .then((data) => sendResponse({ ok: true, data }))
-        .catch((e) => sendResponse({ ok: false, error: e.message, kind: e.kind || 'error' }));
-      return true; // async response
+      const fn = Object.prototype.hasOwnProperty.call(api, msg.method) ? api[msg.method] : null;
+      if (typeof fn !== 'function') return Promise.resolve({ ok: false, error: '알 수 없는 요청이에요.', kind: 'bad' });
+      return fn.apply(api, Array.isArray(msg.args) ? msg.args : [])
+        .then((data) => ({ ok: true, data }), (e) => ({ ok: false, error: e.message, kind: e.kind || 'error' }));
     }
-    return false;
+    return null;
   });
   if (ctx) tell({ event: 'ready', date: ctx.date });
   else if (onTerms) tell({ event: 'terms', lines: termsLines() });
@@ -991,12 +1009,15 @@ function runBridge(ctx) {
 /* Entry                                                               */
 /* ------------------------------------------------------------------ */
 
-export async function mount() {
+// customHost: { bridge, tell, listen, css } — any of them, to replace the
+// extension's ways of talking to the app (the userscript build passes these).
+export async function mount(customHost) {
+  if (customHost) channel = { ...channel, ...customHost };
   // Remember which library space this is as early as the 유의사항 page (the
   // #klp-room fragment is lost once Clicker moves to the next step).
   const roomNo = rememberRoomNo();
   const ctx = readContext();
   const usable = ctx && ctx.userId && ctx.spaceTypeId ? ctx : null;
-  if (bridgeFlag()) { runBridge(usable); return; }
+  if (channel.bridge()) { runBridge(usable); return; }
   if (usable) await mountOverlay(usable, roomNo);
 }

@@ -1,9 +1,11 @@
-// KAIST Library Plus — standalone app page (runs only inside this extension).
+// KAIST Library Plus — the app page. Runs as the extension's own page, or on
+// a library.kaist.ac.kr tab in the userscript build (see userscript/).
 
-import { h, icon, clean, fmt, htmlToParagraphs, logoMark } from './dom.js';
+import { h, icon, clean, fmt, htmlToParagraphs, logoMark, webUrl } from './dom.js';
 import * as api from './api.js';
 import { favorites, recents, coverCache, prefs, PAGE_SIZES } from './store.js';
 import { mountTimetable, isoFromYmd, spaceMaps, floorsLabel, checkPhoto, imageGallery } from './clicker-page.js';
+import * as platform from './platform.js';
 
 /* ------------------------------------------------------------------ */
 /* Routing                                                             */
@@ -153,8 +155,9 @@ function favEntry(item) {
 function renderItem(item, typeLabel) {
   if (item.bib && item.cover) coverCache.set(item.bib.id, item.cover);
   let title;
+  const external = webUrl(item.external, api.LIB);
   if (item.bib) title = h('a', { class: 'title', href: hrefItem(item.bib) }, titleRuns(item.title));
-  else if (item.external) title = h('a', { class: 'title', href: item.external, target: '_blank', rel: 'noopener noreferrer' }, titleRuns(item.title), ' ', icon('external', 14));
+  else if (external) title = h('a', { class: 'title', href: external, target: '_blank', rel: 'noopener noreferrer' }, titleRuns(item.title), ' ', icon('external', 14));
   else title = h('span', { class: 'title' }, titleRuns(item.title));
 
   const meta = [item.author, item.publisher, item.year].filter(Boolean);
@@ -687,13 +690,15 @@ function preopen() {
 }
 
 function launch(result, pre) {
+  const target = webUrl(result.kind === 'post' ? result.action : result.url, api.LIB);
+  if (!target) { if (pre.w) pre.w.close(); return; }
   if (result.kind === 'open') {
-    if (pre.w) pre.w.location.href = result.url;
-    else window.open(result.url, '_blank', 'noopener');
+    if (pre.w) pre.w.location.href = target;
+    else window.open(target, '_blank', 'noopener');
     return;
   }
   if (result.kind === 'post') {
-    const form = h('form', { method: 'POST', action: result.action, target: pre.w ? pre.name : '_blank', hidden: true },
+    const form = h('form', { method: 'POST', action: target, target: pre.w ? pre.name : '_blank', hidden: true },
       result.fields.map(([k, v]) => h('input', { type: 'hidden', name: k, value: v == null ? '' : String(v) })));
     document.body.append(form);
     form.submit();
@@ -1196,51 +1201,12 @@ function viewBrowse(params) {
 
 // Clicker is always opened through the library page (launch.js), the same way
 // the library's own 협업공간 button does it. For the in-app timetable the app
-// opens that tab in the background and asks it (clicker-page.js, bridge mode)
-// to run Clicker's own requests from Clicker's own page — the app never talks
-// to Clicker directly.
-const spaceLaunchUrl = (roomNo, bridgeMode) =>
-  `${api.LIB}/main.do#klp-space=${encodeURIComponent(roomNo)}${bridgeMode ? '&bridge=1' : ''}`;
-
-let bridge = null; // { tabId, listener, pending }
-
-function closeBridge() {
-  if (!bridge) return;
-  const { tabId, listener } = bridge;
-  bridge = null;
-  chrome.runtime.onMessage.removeListener(listener);
-  if (tabId != null) chrome.tabs.remove(tabId).catch(() => {});
-}
-
-function openBridge(roomNo, onEvent) {
-  closeBridge();
-  const b = { tabId: null, listener: null, pending: [] };
-  b.listener = (msg, sender) => {
-    if (!msg || msg.type !== 'klp:bridge' || !sender.tab) return;
-    if (b.tabId == null) { b.pending.push([msg, sender.tab.id]); return; }
-    if (sender.tab.id === b.tabId) onEvent(msg);
-  };
-  chrome.runtime.onMessage.addListener(b.listener);
-  bridge = b;
-  chrome.tabs.create({ url: spaceLaunchUrl(roomNo, true), active: false }).then((tab) => {
-    if (bridge !== b) { chrome.tabs.remove(tab.id).catch(() => {}); return; }
-    b.tabId = tab.id;
-    for (const [m, id] of b.pending) if (id === tab.id) onEvent(m);
-    b.pending = [];
-  });
-  return b;
-}
-
-function bridgeSend(msg) {
-  return new Promise((resolve, reject) => {
-    if (!bridge || bridge.tabId == null) { reject(Object.assign(new Error('예약 시스템 연결이 끊겼어요.'), { kind: 'session' })); return; }
-    chrome.tabs.sendMessage(bridge.tabId, msg, (resp) => {
-      if (chrome.runtime.lastError || !resp) { reject(Object.assign(new Error('예약 시스템 연결이 끊겼어요.'), { kind: 'session' })); return; }
-      if (resp.ok) resolve(resp.data);
-      else reject(Object.assign(new Error(resp.error || '예약 시스템이 요청을 처리하지 못했어요.'), { kind: resp.kind }));
-    });
-  });
-}
+// keeps a hidden connection to Clicker's own page (platform.js: a background
+// tab in the extension, a hidden frame in the userscript) and asks it
+// (clicker-page.js, bridge mode) to run Clicker's own requests there — the
+// app never talks to Clicker directly.
+const spaceLaunchUrl = (roomNo) => `${api.LIB}/main.do#klp-space=${encodeURIComponent(roomNo)}`;
+const { openBridge, closeBridge, bridgeSend } = platform;
 
 const bridgeApi = {
   matrix: (...args) => bridgeSend({ type: 'klp:api', method: 'matrix', args }),
@@ -1335,7 +1301,7 @@ async function viewTimetable(params, { mineOnly = false } = {}) {
     clicker: ['예약 시스템 화면을 읽는 중…', '예약 시스템 화면 읽기'],
     agree: ['시간표를 여는 중…', '시간표 열기'],
   };
-  const HINT = '탭 줄에 연결용 탭이 하나 생겨요. 건드리지 않아도 되고, 이 화면을 나가면 저절로 닫혀요.';
+  const HINT = platform.bridgeHint;
   let mine = null; // this view's bridge (a later visit to the same route replaces it)
   let step = 'start';
   let shown = 'wait'; // 'wait' | 'terms' | 'ready' | 'mine' | 'error'
@@ -1344,7 +1310,7 @@ async function viewTimetable(params, { mineOnly = false } = {}) {
   let connected = false; // the Clicker tab is on a page that answers requests
   let tt = null; // the mounted timetable
   let mineToken = 0;
-  const current = () => mine != null && bridge === mine;
+  const current = () => mine != null && platform.currentBridge() === mine;
   const wait = (key) => {
     step = key;
     shown = 'wait';
@@ -1365,16 +1331,16 @@ async function viewTimetable(params, { mineOnly = false } = {}) {
     clearTimeout(timer);
     shown = 'error';
     connected = false;
-    const tabId = keepTab && current() ? bridge.tabId : null;
-    if (tabId == null && bridge === mine) closeBridge();
+    const keep = keepTab && current() && platform.canShowBridge(mine) ? mine : null;
+    if (!keep && platform.currentBridge() === mine) closeBridge();
     statusEl.replaceChildren(h('div', { class: 'state error' },
       icon('alert', 28),
       h('p', { class: 'state-title' }, message),
       detail ? h('p', { class: 'faint small' }, detail) : null,
-      tabId != null ? h('p', { class: 'faint small' }, '연결용 탭을 열어 보면 어디서 멈췄는지 보여요. 그 화면을 캡처해서 알려주시면 고칠게요.') : null,
+      keep ? h('p', { class: 'faint small' }, '연결용 탭을 열어 보면 어디서 멈췄는지 보여요. 그 화면을 캡처해서 알려주시면 고칠게요.') : null,
       h('div', { class: 'state-actions' },
         h('button', { class: 'btn btn-soft', type: 'button', onclick: start }, icon('refresh', 14), '다시 연결'),
-        tabId != null ? h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => chrome.tabs.update(tabId, { active: true }).catch(() => {}) }, '연결용 탭 보기') : null,
+        keep ? h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => platform.showBridge(keep) }, '연결용 탭 보기') : null,
         fallback())));
   }
   function showTerms(lines) {
@@ -1505,19 +1471,15 @@ async function viewTimetable(params, { mineOnly = false } = {}) {
       h('div', { class: 'bk-side' }, badge(BOOKING_TONE[b.tone] || 'mute', b.status || '-'), cancelBtn));
   }
 
-  // The Clicker-side scripts only run if Chrome lets this extension onto
-  // libit.kaist.ac.kr (site access can be narrowed in Chrome's settings).
-  const CLICKER_ORIGINS = ['https://libit.kaist.ac.kr/Clicker/*'];
-  // Asked for together so the firewall notice page (only read, see blocked.js)
-  // is covered by the same Chrome prompt.
-  const REQUEST_ORIGINS = [...CLICKER_ORIGINS, 'https://wfrd.kaist.ac.kr/*'];
+  // Chrome can narrow the extension's site access so libit.kaist.ac.kr is left
+  // out; then the Clicker side can't answer (see platform.js).
   function askAccess() {
     clearTimeout(timer);
     shown = 'error';
     const allow = h('button', { class: 'btn btn-primary', type: 'button' }, '예약 시스템 접근 허용');
     const note = h('p', { class: 'faint small', hidden: '' }, '허용되지 않았어요. chrome://extensions → KAIST Library Plus 세부정보 → 사이트 액세스를 ‘모든 사이트에서’로 바꿔 주세요. 이 확장 프로그램이 요청한 KAIST 사이트(library, libit, wfrd)에만 적용돼요.');
     allow.addEventListener('click', async () => {
-      const granted = await chrome.permissions.request({ origins: REQUEST_ORIGINS }).catch(() => false);
+      const granted = await platform.requestClickerAccess();
       if (granted) start();
       else note.hidden = false;
     });
@@ -1534,7 +1496,7 @@ async function viewTimetable(params, { mineOnly = false } = {}) {
     closeBridge();
     mine = null;
     statusEl.replaceChildren(loading(STEPS.start[0]));
-    const access = await chrome.permissions.contains({ origins: CLICKER_ORIGINS }).catch(() => true);
+    const access = await platform.hasClickerAccess();
     if (!access) { askAccess(); return; }
     mine = openBridge(roomNo, onBridgeEvent);
     wait('start');
@@ -1594,7 +1556,7 @@ const FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdt6TfCd1k2mQYhQp
 const FEEDBACK_ENTRY = { version: 'entry.544704706', screen: 'entry.433244723' };
 const FEEDBACK_SCREEN = { search: '검색', item: '책 상세', my: '내 서재 (대출·연장·예약)', browse: '둘러보기', spaces: '협업공간 예약' };
 function feedbackHref() {
-  const q = new URLSearchParams({ usp: 'pp_url', [FEEDBACK_ENTRY.version]: chrome.runtime.getManifest().version });
+  const q = new URLSearchParams({ usp: 'pp_url', [FEEDBACK_ENTRY.version]: platform.version() });
   const screen = FEEDBACK_SCREEN[parseHash().path];
   if (screen) q.set(FEEDBACK_ENTRY.screen, screen);
   return `${FEEDBACK_URL}?${q}`;
@@ -1622,7 +1584,7 @@ function boot() {
     h('footer', { class: 'foot' },
       h('p', null, 'KAIST Library Plus는 학생이 만든 비공식 도구예요. 이 브라우저 안에서만 동작하고, 내용은 ',
         h('a', { class: 'linklike', href: api.LIB, target: '_blank', rel: 'noopener' }, 'KAIST 도서관'), '에서 그대로 가져와요.'),
-      h('p', { class: 'faint small' }, `버전 ${chrome.runtime.getManifest().version}`,
+      h('p', { class: 'faint small' }, `버전 ${platform.version()}`,
         FEEDBACK_URL ? [' · ', h('a', {
           class: 'linklike', href: FEEDBACK_URL, target: '_blank', rel: 'noopener',
           onclick: (e) => { e.currentTarget.href = feedbackHref(); },
@@ -1643,6 +1605,7 @@ function boot() {
     const my = ++token;
     const { path, params } = parseHash();
     const view = routes[path];
+    app.dataset.route = path;
     navHome.classList.toggle('active', path === '');
     navMy.classList.toggle('active', path === 'my');
     navBrowse.classList.toggle('active', path === 'browse');

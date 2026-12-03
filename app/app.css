@@ -525,3 +525,43 @@ a.seg-btn { text-decoration: none; }
 .terms-list { display: flex; flex-direction: column; gap: 6px; padding-left: 18px !important; list-style: disc !important; color: var(--text); font-size: 14px; line-height: 1.6; }
 .terms-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .terms-actions .btn { height: 38px; padding: 0 16px; font-size: 14px; }
+
+/* ------------------------------------------------------------ phones & touch */
+/* (Phones mostly reach the app through the userscript build.) */
+
+/* Notch / home-indicator room (the page asks for viewport-fit=cover). */
+.app .top-in { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+.foot { padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+.toast { bottom: calc(28px + env(safe-area-inset-bottom)); }
+
+/* Tall dialogs (booking with a long attendee list, the on-screen keyboard) scroll inside. */
+.dlg { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
+
+/* iOS zooms into any field under 16px when it gets focus. */
+@media (pointer: coarse) {
+  .klp input, .klp select, .klp textarea { font-size: max(16px, 1em); }
+}
+/* A tap would leave the photo preview stuck; 사진 보기 opens the photo instead. */
+@media (hover: none) {
+  .room-hover { display: none !important; }
+}
+
+@media (max-width: 560px) {
+  /* Logo + nav on one row, search on the next (none on 홈, which has its own). */
+  .app .top-in { gap: 8px 10px; padding-top: 8px; padding-bottom: 10px; }
+  .app[data-route=""] .top .search { display: none; }
+  .app .nav-link { height: 36px; }
+  .space-media { aspect-ratio: 16 / 6; }
+  /* The space's picture as a thumbnail beside its name, not a full-width block. */
+  .tt-head-row { flex-direction: row; align-items: flex-start; gap: 12px; }
+  .tt-media { width: 112px; aspect-ratio: 4 / 3; border-radius: 10px; }
+  .tt-media .media-cap { left: 4px; right: 4px; bottom: 4px; justify-content: center; padding: 2px 6px; font-size: 11px; }
+  .tt-legend { gap: 6px 12px; }
+  .dlg-in { padding: 18px 16px 14px; }
+  .dlg-actions .btn { flex: 1; }
+  .bk { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .bk-side { justify-content: space-between; }
+}
+@media (max-width: 430px) {
+  .app .brand-text { display: none; }
+}

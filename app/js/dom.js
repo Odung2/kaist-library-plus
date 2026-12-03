@@ -7,6 +7,15 @@ export const num = (s) => {
   return d ? Number(d) : null;
 };
 export const fmt = (n) => (n == null ? '' : Number(n).toLocaleString('ko-KR'));
+// Only http(s) links from page data become hrefs (no javascript: or data: URLs).
+export function webUrl(u, base) {
+  try {
+    const url = new URL(u, base);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+  } catch (e) {
+    return null;
+  }
+}
 
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);

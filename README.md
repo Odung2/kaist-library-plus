@@ -17,6 +17,14 @@ KAIST 도서관을 더 편하게 쓰는 크롬 확장 프로그램이에요. 학
 
 코드를 고친 뒤에는 확장 프로그램 카드의 새로고침 버튼을 누르고 앱 탭을 새로고침하면 돼요.
 
+## 폰에서 쓰기 (유저스크립트판)
+
+아이폰 Safari와 안드로이드 Firefox에서는 같은 앱을 **유저스크립트**로 쓸 수 있어요. 무료이고 스토어 심사가 없어요.
+아이폰은 App Store의 무료 앱 **Userscripts**, 안드로이드는 Firefox의 **Violentmonkey**에 스크립트를 넣고
+`https://library.kaist.ac.kr/main.do?klp=1`을 열면 돼요. 설치 순서와 동작 방식은 [`userscript/README.md`](userscript/README.md)에 있어요.
+
+스크립트는 `node userscript/build.mjs`로 만들어요(`dist/kaist-library-plus.user.js`). 앱 코드는 확장과 같은 파일을 써요.
+
 ## 로그인은 어떻게 되나요?
 
 앱은 **브라우저에 이미 있는 도서관 로그인을 그대로 써요.**
@@ -143,6 +151,7 @@ KAIST 도서관을 더 편하게 쓰는 크롬 확장 프로그램이에요. 학
 | `app/js/api.js` | 도서관 요청과 HTML 파싱 |
 | `app/js/store.js` | 관심 도서, 최근 검색, 표지 캐시, 한 페이지 개수 (로컬 저장) |
 | `app/js/dom.js` | DOM 헬퍼, 아이콘 |
+| `app/js/platform.js` | 확장 전용 기능(연결용 탭, 사이트 액세스, 버전). 유저스크립트판은 `userscript/platform.js`로 바뀌어요 |
 | `content.js`, `bridge.js` | 도서관 검색 결과 페이지 개선 (콘텐츠 스크립트) |
 | `launch.js` | 도서관 메인에서 협업공간 예약 시스템을 공식 버튼과 같은 방식으로 여는 런처 |
 | `clicker.js`, `app/js/clicker-page.js` | 예약 시스템 페이지: 앱의 요청을 대신 보내는 연결용 탭 모드, Clicker 화면 위 시간표 |
@@ -153,3 +162,4 @@ KAIST 도서관을 더 편하게 쓰는 크롬 확장 프로그램이에요. 학
 | `PRIVACY.md` | 개인정보처리방침 (스토어 등록용) |
 | `store/` | Chrome 웹 스토어 등록 문구(`LISTING.md`), 스크린샷, 프로모션 타일 — 패키지에는 안 들어가요 |
 | `pack.sh` | 스토어 업로드용 ZIP 만들기 → `dist/kaist-library-plus-<버전>.zip` |
+| `userscript/` | 폰용 유저스크립트판: 진입점(`main.js`), 숨은 프레임 연결(`platform.js`), 빌드(`build.mjs`), 설치 안내(`README.md`) |

@@ -1,15 +1,24 @@
 // Local-only storage for the app (this browser profile only).
+// The extension keeps it in its own localStorage. The userscript build swaps
+// in the userscript manager's storage (useStorage) so nothing lands in the
+// library site's localStorage.
+
+let backend = {
+  get: (key) => localStorage.getItem(key),
+  set: (key, text) => localStorage.setItem(key, text),
+};
+export function useStorage(next) { backend = next; }
 
 const read = (key, fallback) => {
   try {
-    const v = JSON.parse(localStorage.getItem(key));
+    const v = JSON.parse(backend.get(key));
     return v == null ? fallback : v;
   } catch (e) {
     return fallback;
   }
 };
 const write = (key, value) => {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage full or blocked */ }
+  try { backend.set(key, JSON.stringify(value)); } catch (e) { /* storage full or blocked */ }
 };
 
 export const favorites = {
