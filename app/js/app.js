@@ -271,8 +271,8 @@ async function viewHome() {
 
   return h('div', { class: 'home' },
     h('section', { class: 'hero' },
-      h('h1', { class: 'hero-title' }, '무엇을 찾고 있어요?'),
-      h('p', { class: 'hero-sub' }, 'KAIST 도서관 소장자료를 더 편하게 찾아보세요.'),
+      h('h1', { class: 'hero-title' }, 'KAIST 도서관 검색'),
+      h('p', { class: 'hero-sub' }, '제목/저자 이름으로 검색'),
       form,
       recentRow),
     h('section', { class: 'home-sec' },
@@ -1572,7 +1572,7 @@ async function viewSpaces(params) {
 /* Shell & boot                                                        */
 /* ------------------------------------------------------------------ */
 
-// 의견·문의 보내기 in the footer: a Google Form. The app version and the screen
+// 의견/문의 제보 in the footer: a Google Form. The app version and the screen
 // the user was on are filled in (nothing personal goes into the link).
 const FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdt6TfCd1k2mQYhQpkRKzVAz-XzjCy2r6grkBIQTQ-oemQLRA/viewform';
 const FEEDBACK_ENTRY = { version: 'entry.544704706', screen: 'entry.433244723' };
@@ -1604,13 +1604,13 @@ function boot() {
         h('nav', { class: 'nav' }, navHome, navBrowse, navMy, navSpaces, loginSlot))),
     main,
     h('footer', { class: 'foot' },
-      h('p', null, 'KAIST Library Plus는 학생이 만든 비공식 도구예요. 이 브라우저 안에서만 동작하고, 내용은 ',
-        h('a', { class: 'linklike', href: api.LIB, target: '_blank', rel: 'noopener' }, 'KAIST 도서관'), '에서 그대로 가져와요.'),
-      h('p', { class: 'faint small' }, `버전 ${platform.version()}`,
+      h('p', null, 'KAIST 학생이 만든 비공식 도구 · 자료 출처 ',
+        h('a', { class: 'linklike', href: api.LIB, target: '_blank', rel: 'noopener' }, 'KAIST 도서관')),
+      h('p', { class: 'faint small' }, `v${platform.version()}`,
         FEEDBACK_URL ? [' · ', h('a', {
           class: 'linklike', href: FEEDBACK_URL, target: '_blank', rel: 'noopener',
           onclick: (e) => { e.currentTarget.href = feedbackHref(); },
-        }, '의견·문의 보내기')] : null)));
+        }, '의견/문의 제보')] : null)));
   document.body.append(app);
 
   const paintLogin = (v) => {
