@@ -136,6 +136,15 @@ export const coverOrNull = (src) => (src && !PLACEHOLDER_IMG.test(src) ? absolut
 export const libDetailUrl = (bib) => libUrl(VIEW_PATH, { bibctrlno: bib.id, se: bib.se, ty: bib.ty }).href;
 export const libListUrl = (params) => libUrl(LIST_PATH, params).href;
 
+// 카이북클럽 (the library's book club, signed in separately): kaibook.js opens
+// its review form with this book chosen. Only the fragment carries the book,
+// so it never leaves the browser.
+export function kaibookReviewUrl(bib, title, isbn) {
+  const q = new URLSearchParams({ 'klp-review': bib.id, title: title || '' });
+  if (isbn) q.set('isbn', isbn);
+  return LIB + '/kaibook/review/reviewRegister.do#' + q;
+}
+
 export function parseLogin(doc) {
   const form = $('form[name="loginChkForm"]', doc);
   if (!form) return null;

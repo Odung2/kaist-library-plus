@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "KAIST Library Plus (비공식)",
   "short_name": "Library Plus",
-  "version": "0.4.9",
+  "version": "0.5.0",
   "description": "KAIST 도서관 검색·내 서재·협업공간 예약을 한 화면에서. 학생이 만든 비공식 확장 프로그램, 브라우저 안에서만 동작.",
   "minimum_chrome_version": "111",
   "icons": {
@@ -51,6 +51,16 @@
         "launch.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://library.kaist.ac.kr/kaibook/*"
+      ],
+      "js": [
+        "kaibook.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
     },
     {
       "matches": [

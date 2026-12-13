@@ -172,7 +172,10 @@ a.loan-title:hover { color: var(--brand); text-decoration: underline; text-under
 .loan-meta { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .loan-side { display: flex; align-items: center; gap: 14px; }
 .loan-due { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 76px; }
+.loan-btns { display: flex; align-items: center; gap: 6px; }
 .renew { min-width: 84px; justify-content: center; }
+.review-btn { padding: 0 10px; gap: 5px; }
+.review-btn.compact { width: 30px; height: 30px; padding: 0; justify-content: center; }
 .renew .spinner { width: 12px; height: 12px; }
 .loan-more {
   display: flex; align-items: center; justify-content: center; gap: 4px;
@@ -187,7 +190,7 @@ a.loan-title:hover { color: var(--brand); text-decoration: underline; text-under
 .history[open] .history-toggle .ic { transform: rotate(180deg); }
 .history .sec-body { margin-top: 12px; }
 .hist-list { box-shadow: none; }
-.hist { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 11px 16px; font-size: 14px; }
+.hist { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 12px; align-items: center; padding: 11px 16px; font-size: 14px; }
 .hist + .hist { border-top: 1px solid var(--line); }
 .hist-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 a.hist-title:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
@@ -506,6 +509,8 @@ a.seg-btn { text-decoration: none; }
   .loan { grid-template-columns: 40px minmax(0, 1fr); }
   .loan-side { grid-column: 2; justify-content: space-between; }
   .loan-due { flex-direction: row; align-items: center; min-width: 0; gap: 8px; }
+  .review-btn { width: 32px; padding: 0; justify-content: center; }
+  .review-btn .review-label { display: none; }
   .hist { grid-template-columns: minmax(0, 1fr) auto; }
   .copy.has-action { grid-template-columns: minmax(0, 1fr); }
   .hist-dates { grid-column: 1; grid-row: 2; }

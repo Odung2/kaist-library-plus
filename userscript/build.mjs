@@ -64,6 +64,7 @@ function wrap(name, file) {
 
 const css = [read('ui.css'), read('app/app.css')].join('\n');
 const launcher = read('launch.js');
+const kaibook = read('kaibook.js');
 const main = read('userscript/main.js').replace(/^\/\* global .*\*\/$/m, '');
 
 const meta = [
@@ -101,6 +102,8 @@ function __require(name) {
   return __cache[name];
 }
 const __KLP_CSS__ = ${JSON.stringify(css)};
+// kaibook.js, run in 카이북클럽's own page world (see main.js)
+const __KLP_KAIBOOK__ = ${JSON.stringify(kaibook)};
 // ---- launch.js
 function runLauncher() {
 ${launcher}

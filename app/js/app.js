@@ -796,6 +796,27 @@ function renewBlockReason(item, timestamp) {
   return null;
 }
 
+// A 카이북클럽 review of a borrowed book: the review form opens there with
+// the book chosen (kaibook.js). The ISBN lets 카이북클럽's search find it.
+function reviewButton(item, { compact = false } = {}) {
+  if (!item.bib) return null;
+  const btn = h('button', {
+    class: 'btn btn-ghost review-btn' + (compact ? ' compact' : ''), type: 'button',
+    title: '카이북클럽에 이 책 리뷰 쓰기 (카이북클럽 로그인이 필요할 수 있어요)', 'aria-label': '카이북클럽 리뷰 쓰기',
+  }, icon('pen', 13), compact ? null : h('span', { class: 'review-label' }, '리뷰'));
+  btn.addEventListener('click', async () => {
+    const pre = preopen();
+    btn.disabled = true;
+    let isbn = null;
+    try { isbn = (await api.detail(item.bib)).isbns[0] || null; } catch (e) { /* the title search still works */ }
+    btn.disabled = false;
+    const url = api.kaibookReviewUrl(item.bib, item.title, isbn);
+    if (pre.w) pre.w.location.href = url;
+    else window.open(url, '_blank', 'noopener');
+  });
+  return btn;
+}
+
 function loanCard(item, data, reload) {
   const n = dday(item.dueDate, data.timestamp);
   const blocked = renewBlockReason(item, data.timestamp);
@@ -830,7 +851,7 @@ function loanCard(item, data, reload) {
       h('p', { class: 'loan-meta' }, [item.place, item.loanDate ? `${shortDate(item.loanDate)} 대출` : null].filter(Boolean).join(' · '))),
     h('div', { class: 'loan-side' },
       h('div', { class: 'loan-due' }, ddayBadge(n), h('span', { class: 'faint small' }, `${shortDate(item.dueDate)}까지`)),
-      renewBtn));
+      h('div', { class: 'loan-btns' }, renewBtn, reviewButton(item))));
 }
 
 function reserveCard(item, reload) {
@@ -864,7 +885,8 @@ function historyRow(item) {
   return h('li', { class: 'hist' },
     item.bib ? h('a', { class: 'hist-title', href: hrefItem(item.bib) }, item.title) : h('span', { class: 'hist-title' }, item.title),
     h('span', { class: 'hist-dates faint' }, `${shortDate(item.loanDate)} → ${item.returnedOn ? shortDate(item.returnedOn) : shortDate(item.dueDate) + ' 예정'}`),
-    badge(/반납/.test(item.status) ? 'mute' : statusKind(item.status) === 'mute' ? 'info' : statusKind(item.status), item.status || '-'));
+    badge(/반납/.test(item.status) ? 'mute' : statusKind(item.status) === 'mute' ? 'info' : statusKind(item.status), item.status || '-'),
+    reviewButton(item, { compact: true }) || h('span'));
 }
 
 function asyncSection(title, load, render, { emptyText, extraHead } = {}) {
@@ -954,7 +976,7 @@ async function viewMy() {
         h('button', { class: 'pg pg-arrow', type: 'button', disabled: page <= 1, onclick: () => { page -= 1; loadHistory(); } }, icon('left')),
         h('span', { class: 'pg cur' }, `${page} / ${data.pages}`),
         h('button', { class: 'pg pg-arrow', type: 'button', disabled: page >= data.pages, onclick: () => { page += 1; loadHistory(); } }, icon('right'))) : null;
-      histBody.replaceChildren(data.items.length ? h('ul', { class: 'panel hist-list' }, data.items.map(historyRow)) : h('p', { class: 'faint' }, '대출 이력이 없어요.'), pager);
+      histBody.replaceChildren(...[data.items.length ? h('ul', { class: 'panel hist-list' }, data.items.map(historyRow)) : h('p', { class: 'faint' }, '대출 이력이 없어요.'), pager].filter(Boolean));
     } catch (e) {
       histBody.replaceChildren(errorView(e, loadHistory));
     }

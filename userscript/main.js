@@ -5,12 +5,13 @@
 //   library.kaist.ac.kr/main.do?klp…        → the app takes over this tab
 //   library.kaist.ac.kr/main.do#klp-space=N → opens Clicker in this tab
 //                                              (the app's "Clicker 화면으로 열기")
+//   library.kaist.ac.kr/kaibook/*#klp-review → 카이북클럽 review form with the book chosen
 //   other library pages                     → a small button that opens the app
 //   libit.kaist.ac.kr/Clicker/* in the app's hidden frame → bridge for the app
 //   libit.kaist.ac.kr/Clicker/* as a normal page          → timetable on top of Clicker
 //   wfrd.kaist.ac.kr in the app's hidden frame → tells the app the firewall bounced it
 
-/* global __require, __KLP_CSS__, runLauncher, GM */
+/* global __require, __KLP_CSS__, __KLP_KAIBOOK__, runLauncher, GM */
 const LIB = 'https://library.kaist.ac.kr';
 const APP_PATH = '/main.do?klp=1#/';
 const inFrame = (() => { try { return window.top !== window; } catch (e) { return true; } })();
@@ -108,11 +109,22 @@ function entryButton() {
   document.body.append(a);
 }
 
+// kaibook.js opens 카이북클럽's own review form, so it has to run in the page's
+// world: it goes in as a <script> (카이북클럽 sets no CSP). It does nothing
+// unless the app sent this tab there.
+function pageScript(code) {
+  const s = document.createElement('script');
+  s.textContent = code;
+  (document.head || document.documentElement).append(s);
+  s.remove();
+}
+
 function onLibrary() {
   if (inFrame) return;
   const appPage = location.pathname === '/main.do' && new URLSearchParams(location.search).has('klp');
   if (appPage) { takeOver(); return; }
   if (/^#klp-space=/.test(location.hash)) { onReady(runLauncher); return; }
+  if (location.pathname.startsWith('/kaibook/')) pageScript(__KLP_KAIBOOK__);
   onReady(entryButton);
 }
 
